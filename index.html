@@ -1,0 +1,918 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GymMate - رفيقك الرياضي</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        /* تخصيص بسيط لخط عربي مناسب */
+        @import url('https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap');
+        :root {
+            --primary-color: #10B981; /* زمردي */
+            --background-dark: #1F2937; /* خلفية داكنة */
+            --card-dark: #374151; /* خلفية بطاقة داكنة */
+        }
+        body {
+            font-family: 'Cairo', sans-serif;
+            background-color: #111827; /* خلفية داكنة جداً للجسم كله */
+            color: #F9FAFB;
+            display: flex;
+            justify-content: center; /* توسيط الإطار */
+            align-items: center;
+        }
+
+        /* ** التعديل لجعل التطبيق يبدو كشاشة موبايل ** */
+        #mobile-frame {
+            width: 100%;
+            max-width: 420px; /* عرض نموذجي للموبايل */
+            height: 100vh;
+            background-color: var(--background-dark);
+            box-shadow: 0 0 30px rgba(0, 0, 0, 0.5);
+            border-radius: 12px;
+            overflow: hidden; /* مهم لإخفاء Scrollbar الإطار */
+        }
+        @media (min-width: 420px) {
+            body {
+                padding: 20px;
+                align-items: flex-start; /* لعدم توسيطه عمودياً في الأجهزة الكبيرة */
+            }
+            #mobile-frame {
+                height: 90vh; /* لترك مساحة حول الإطار */
+            }
+        }
+        /* ** نهاية التعديل ** */
+
+
+        .ai-avatar {
+            background: linear-gradient(135deg, var(--primary-color), #3B82F6);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.5);
+        }
+        .active-nav {
+            color: var(--primary-color);
+            border-bottom: 2px solid var(--primary-color);
+        }
+        /* Spinner for loading state (Chat) */
+        .spinner {
+            border: 4px solid rgba(255, 255, 255, 0.1);
+            border-top: 4px solid var(--primary-color);
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        /* Custom scrollbar for chat */
+        .chat-container::-webkit-scrollbar { width: 8px; }
+        .chat-container::-webkit-scrollbar-thumb { background-color: #4B5563; border-radius: 4px; }
+        .chat-container::-webkit-scrollbar-track { background-color: #374151; }
+
+        /* Custom styles for gym attendance days */
+        .day-box {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            width: 30px;
+            height: 30px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 10px;
+            font-weight: bold;
+            transition: all 0.15s;
+        }
+        .day-past-present { background-color: #16A34A; color: white; } /* أخضر للحاضر */
+        .day-past-absent { background-color: #DC2626; color: white; } /* أحمر للغياب */
+        .day-plan-selected { background-color: #22C55E; color: white; border: 2px solid #A7F3D0; } /* خطة مختارة */
+        .day-plan-unselected { background-color: #4B5563; color: #D1D5DB; } /* خطة غير مختارة */
+        .day-past-future { background-color: #6B7280; color: #D1D5DB; } /* أيام ماضية/مستقبلية غير محددة */
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased">
+
+    <!-- ** الإطار الحاوي الذي يحاكي شاشة الموبايل ** -->
+    <div id="mobile-frame" class="flex flex-col">
+
+        <!-- Main Views Container -->
+        <div id="app-container" class="flex flex-col flex-grow overflow-y-auto">
+
+            <!-- 1. شاشة تسجيل الدخول / إنشاء حساب (Auth View) -->
+            <section id="auth-view" class="view flex flex-col items-center justify-center p-8 flex-grow">
+                <div class="max-w-md w-full text-center bg-gray-800 p-8 rounded-2xl shadow-2xl">
+                    
+                    <!-- اللوجو الجديد بخلفية شفافة -->
+                    <img src="https://i.postimg.cc/rwF1QRGp/Untitled-design-3.png" 
+                         alt="GymMate Logo" 
+                         class="w-40 mx-auto mb-6">
+                    <!-- نهاية اللوجو -->
+
+                    <h2 class="text-3xl font-extrabold mb-2 text-white hidden">أهلاً بك في GymMate</h2>
+                    <p class="text-gray-400 mb-6 hidden">Forge Your Strength. Find Your Partner.</p>
+                    
+                    <input type="email" id="auth-email" placeholder="البريد الإلكتروني" class="w-full p-3 mb-4 rounded-xl bg-gray-700 text-white focus:ring-green-500 focus:outline-none transition" value="user@example.com">
+                    <input type="password" id="auth-password" placeholder="كلمة المرور" class="w-full p-3 mb-6 rounded-xl bg-gray-700 text-white focus:ring-green-500 focus:outline-none transition" value="password123">
+                    
+                    <button onclick="simulateAuth(true)" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold p-3 rounded-xl shadow-lg transition duration-150 transform hover:scale-[1.01] mb-4">
+                        تسجيل الدخول
+                    </button>
+                    <button onclick="simulateAuth(false)" class="w-full bg-gray-600 hover:bg-gray-500 text-white font-bold p-3 rounded-xl transition duration-150">
+                        إنشاء حساب
+                    </button>
+                    <p id="auth-message" class="text-sm mt-4 text-red-400 hidden">خطأ في الدخول. حاول مرة أخرى.</p>
+                    <p class="text-xs text-gray-500 mt-6">في التطبيق الحقيقي سنستخدم Firebase Auth.</p>
+                </div>
+            </section>
+
+            <!-- 2. شاشة تحديد الهدف (Goal Setting View) -->
+            <section id="goal-view" class="view hidden p-8 flex-grow">
+                <div class="max-w-lg mx-auto">
+                    <h2 class="text-3xl font-extrabold mb-4 text-white text-center">يلا نحدد هدفك يا كوتش!</h2>
+                    <p class="text-gray-400 mb-8 text-center">أكيد كل بطل له هدف بيسعى له. إيه هدفك من استخدام GymMate؟</p>
+                    
+                    <div id="goals-container" class="grid grid-cols-1 gap-4">
+                        <!-- Goal Card -->
+                        <div onclick="selectGoal('muscle')" class="goal-card p-6 bg-gray-800 rounded-2xl shadow-xl hover:shadow-green-500/30 transition duration-300 cursor-pointer border-2 border-transparent hover:border-green-500">
+                            <i data-lucide="armchair" class="w-8 h-8 text-green-500 mb-3"></i>
+                            <h3 class="text-xl font-bold mb-1">بناء الكتلة العضلية</h3>
+                            <p class="text-gray-400 text-sm">أنا محتاج ضخامة وقوة.</p>
+                        </div>
+                        <!-- Goal Card -->
+                        <div onclick="selectGoal('lose_weight')" class="goal-card p-6 bg-gray-800 rounded-2xl shadow-xl hover:shadow-green-500/30 transition duration-300 cursor-pointer border-2 border-transparent hover:border-green-500">
+                            <i data-lucide="scale" class="w-8 h-8 text-green-500 mb-3"></i>
+                            <h3 class="text-xl font-bold mb-1">خسارة الوزن والدهون</h3>
+                            <p class="text-gray-400 text-sm">أنا عاوز فورمة صيف.</p>
+                        </div>
+                        <!-- Goal Card -->
+                        <div onclick="selectGoal('stamina')" class="goal-card p-6 bg-gray-800 rounded-2xl shadow-xl hover:shadow-green-500/30 transition duration-300 cursor-pointer border-2 border-transparent hover:border-green-500">
+                            <i data-lucide="heart" class="w-8 h-8 text-green-500 mb-3"></i>
+                            <h3 class="text-xl font-bold mb-1">تحسين اللياقة والتحمل</h3>
+                            <p class="text-gray-400 text-sm">أنا محتاج صحة وطاقة.</p>
+                        </div>
+                        <!-- Goal Card -->
+                        <div onclick="selectGoal('home')" class="goal-card p-6 bg-gray-800 rounded-2xl shadow-xl hover:shadow-green-500/30 transition duration-300 cursor-pointer border-2 border-transparent hover:border-green-500">
+                            <i data-lucide="home" class="w-8 h-8 text-green-500 mb-3"></i>
+                            <h3 class="text-xl font-bold mb-1">تمارين منزلية فقط</h3>
+                            <p class="text-gray-400 text-sm">التمرين في البيت كفاية.</p>
+                        </div>
+                    </div>
+
+                    <button id="set-goal-btn" onclick="finishGoalSetting()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold p-4 rounded-xl shadow-lg transition duration-150 mt-8" disabled>
+                        تأكيد الهدف والمتابعة
+                    </button>
+                </div>
+            </section>
+
+            <!-- 3. شاشة لوحة التحكم (Dashboard View) -->
+            <section id="dashboard-view" class="view hidden p-4 flex-grow">
+                <!-- Header for Dashboard only -->
+                <header class="p-2 flex justify-between items-center mb-6">
+                    <!-- اللوجو الجديد في الداشبورد -->
+                    <img src="https://i.postimg.cc/rwF1QRGp/Untitled-design-3.png" 
+                         alt="GymMate Logo" 
+                         class="w-24">
+                    <!-- نهاية اللوجو -->
+                    <h1 class="text-2xl font-black text-white hidden">الداشبورد</h1>
+                    <div class="flex items-center space-x-2 space-x-reverse">
+                        <span id="user-points" class="bg-yellow-500 text-gray-900 text-sm font-bold px-3 py-1 rounded-full">0 نقاط</span>
+                        <button onclick="showMessageBox('نقاط المكافأة', 'هنا يمكنك رؤية المكافآت المتاحة واستبدال النقاط بخصومات!')" class="text-gray-400 hover:text-green-400">
+                            <i data-lucide="gift" class="w-6 h-6"></i>
+                        </button>
+                    </div>
+                </header>
+
+                <!-- تم تعديل الـ grid-cols-2 إلى grid-cols-1 في الموبايل -->
+                <div class="grid grid-cols-1 gap-6 max-w-4xl mx-auto pb-20"> 
+                    
+                    <!-- 1. تتبع الأداء والخطة -->
+                    <div class="bg-gray-800 p-6 rounded-2xl shadow-xl">
+                        <h3 class="text-xl font-bold mb-4 flex items-center">
+                            <i data-lucide="calendar-check" class="w-5 h-5 ml-2 text-green-500"></i>
+                            خطتي وتتبعي
+                        </h3>
+                        <p class="text-gray-400 mb-4">هدف: <span id="current-goal" class="font-bold text-green-400">...</span></p>
+                        
+                        <!-- اختيار عدد مرات التمرين الأسبوعية -->
+                        <p class="text-sm text-gray-300 mb-2">أنا هتمرن كام مرة في الأسبوع؟</p>
+                        <div id="weekly-goal-selector" class="flex space-x-3 space-x-reverse mb-4">
+                            <button onclick="setWeeklyGoal(4)" class="goal-btn bg-gray-700 hover:bg-green-600 text-white p-2 rounded-xl text-sm transition" data-days="4">4 أيام</button>
+                            <button onclick="setWeeklyGoal(5)" class="goal-btn bg-gray-700 hover:bg-green-600 text-white p-2 rounded-xl text-sm transition" data-days="5">5 أيام</button>
+                            <button onclick="setWeeklyGoal(6)" class="goal-btn bg-gray-700 hover:bg-green-600 text-white p-2 rounded-xl text-sm transition" data-days="6">6 أيام</button>
+                        </div>
+
+                        <!-- عدد مرات التمرين هذا الشهر (التقدم من الهدف) -->
+                        <div class="flex justify-between items-center bg-gray-700 p-3 rounded-xl mb-4">
+                            <span class="text-sm">عدد مرات التمرين هذا الشهر:</span>
+                            <span id="monthly-progress" class="text-xl font-extrabold text-green-400">4 من أصل 16</span>
+                        </div>
+
+                        <!-- الأسبوع الماضي (للعرض فقط) -->
+                        <p class="text-gray-400 mb-2 font-bold">الأسبوع اللي فات (الماضي):</p>
+                        <div class="flex space-x-1 space-x-reverse justify-around mb-4">
+                            <div class="day-box day-past-present" title="حضر (السبت)">س</div>
+                            <div class="day-box day-past-absent" title="غاب (الأحد)">ح</div>
+                            <div class="day-box day-past-present" title="حضر (الإثنين)">ن</div>
+                            <div class="day-box day-past-absent" title="غاب (الثلاثاء)">ث</div>
+                            <div class="day-box day-past-present" title="حضر (الأربعاء)">ر</div>
+                            <div class="day-box day-past-present" title="حضر (الخميس)">خ</div>
+                            <div class="day-box day-box day-past-absent" title="غاب (الجمعة)">ج</div>
+                        </div>
+
+                        <!-- خطة الأسبوع الحالي (للتحديد والتأكيد) -->
+                        <p class="text-gray-400 mb-2 font-bold">خطتي للأسبوع ده (اضغط للاختيار):</p>
+                        <div id="current-week-plan" class="flex space-x-1 space-x-reverse justify-around mb-4">
+                            <!-- Days will be generated by JS -->
+                        </div>
+
+                        <button id="confirm-plan-btn" onclick="confirmWeeklyPlan()" class="w-full bg-green-600 hover:bg-green-500 text-white p-3 rounded-xl transition duration-150" disabled>
+                            تأكيد خطة الأسبوع (4 أيام)
+                        </button>
+                    </div>
+
+                    <!-- 2. بطاقة البحث عن الجيم -->
+                    <div class="bg-gray-800 p-6 rounded-2xl shadow-xl flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xl font-bold mb-4 flex items-center">
+                                <i data-lucide="map-pin" class="w-5 h-5 ml-2 text-green-500"></i>
+                                أقرب جيم ليك
+                            </h3>
+                            <p class="text-gray-400 mb-4">عشان لو عاوز تروح تتمرن دلوقتي ومحتار.</p>
+                        </div>
+                        <button onclick="showView('gym-view')" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold p-3 rounded-xl transition duration-150">
+                            ابحث عن أقرب جيم
+                        </button>
+                    </div>
+
+                    <!-- 3. بطاقة المدرب جيمناي -->
+                    <div class="bg-gray-800 p-6 rounded-2xl shadow-xl flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xl font-bold mb-4 flex items-center">
+                                <i data-lucide="dumbbell" class="w-5 h-5 ml-2 text-green-500"></i>
+                                كلم المدرب جيمناي
+                            </h3>
+                            <p class="text-gray-400 mb-4">كوتش محترف ودمه خفيف. اسأله أي سؤال!</p>
+                        </div>
+                        <button onclick="showView('chat-view')" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold p-3 rounded-xl transition duration-150">
+                            ابدأ المحادثة
+                        </button>
+                    </div>
+
+                    <!-- 4. بطاقة المحتوى المرشح -->
+                    <div class="bg-gray-800 p-6 rounded-2xl shadow-xl flex flex-col justify-between">
+                        <div>
+                            <h3 class="text-xl font-bold mb-4 flex items-center">
+                                <i data-lucide="book-open" class="w-5 h-5 ml-2 text-green-500"></i>
+                                مقالات مرشحة ليك
+                            </h3>
+                            <p class="text-gray-400 mb-4">محتوى حصري ومسموع حسب هدفك.</p>
+                        </div>
+                        <button onclick="showMessageBox('المحتوى المرشح', 'هنا سيتم عرض المقالات المسموعة والمرئية المتوافقة مع هدفك الرياضي (مثل: كيفية زيادة السعرات الحرارية لبناء العضلات).')" class="w-full bg-gray-700 hover:bg-green-600 text-white p-3 rounded-xl transition duration-150">
+                            اكتشف الآن
+                        </button>
+                    </div>
+                </div>
+
+                <!-- زر التمارين المنزلية لو الهدف كان جيم -->
+                <div id="home-workout-prompt" class="max-w-4xl mx-auto mt-6 p-4 bg-yellow-900/50 border border-yellow-500 rounded-xl text-yellow-200 hidden">
+                    <p class="font-bold mb-2">نسيت الجيم؟ مفيش مشكلة!</p>
+                    <p class="text-sm mb-4">جيمناي هيقدر يرشحلك تمارين منزلية عشان تحافظ على لياقتك ومتضيعش مجهودك.</p>
+                    <button onclick="promptHomeWorkout()" class="bg-yellow-500 hover:bg-yellow-400 text-gray-900 font-bold p-2 rounded-lg transition">
+                        تمارين منزلية الآن
+                    </button>
+                </div>
+            </section>
+
+            <!-- 4. شاشة البحث عن الجيم (Gym Finder View) -->
+            <section id="gym-view" class="view hidden p-4 flex-grow">
+                <h2 class="text-2xl font-black mb-6 text-white text-center">ابحث عن جيم قريب</h2>
+                
+                <div class="max-w-lg mx-auto bg-gray-800 p-6 rounded-2xl shadow-xl">
+                    <input type="text" id="location-input" placeholder="اكتب مكانك الحالي أو الحي..." class="w-full p-3 mb-4 rounded-xl bg-gray-700 text-white focus:ring-green-500 focus:outline-none transition" value="مدينة نصر">
+                    <button onclick="findGyms()" class="w-full bg-green-600 hover:bg-green-500 text-white font-bold p-3 rounded-xl shadow-lg transition duration-150">
+                        <i data-lucide="search" class="w-5 h-5 inline ml-2"></i>
+                        ابحث عن الجيمات القريبة
+                    </button>
+                </div>
+
+                <div id="gym-results" class="max-w-4xl mx-auto mt-6 space-y-4">
+                    <p id="gym-status" class="text-center text-gray-400">سيتم عرض أفضل ترشيحات جيمناي هنا...</p>
+                    <!-- Gym Cards will be injected here -->
+                </div>
+            </section>
+
+            <!-- 5. شاشة المدرب جيمناي (Chat View) - مدمج من الملف السابق -->
+            <section id="chat-view" class="view hidden flex flex-col flex-grow">
+                <header class="bg-gray-800 p-4 shadow-xl flex items-center justify-between sticky top-0 z-10">
+                    <div class="flex items-center">
+                        <div class="ai-avatar w-10 h-10 rounded-full flex items-center justify-center text-lg font-bold text-white ml-3">
+                            <i data-lucide="dumbbell" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-xl font-bold text-white">المدرب جيمناي</h1>
+                            <p id="status-text" class="text-xs text-green-400">متصل وجاهز للتدريب</p>
+                        </div>
+                    </div>
+                    <button onclick="clearChat()" class="text-gray-400 hover:text-red-400 transition">
+                        <i data-lucide="trash-2" class="w-5 h-5"></i>
+                    </button>
+                </header>
+                
+                <main class="flex-grow p-4 overflow-y-auto chat-container" id="chat-messages" style="max-height: calc(100vh - 12rem);">
+                    <div class="flex justify-center mb-4">
+                        <div id="proactive-tip" class="bg-gray-700 text-gray-300 text-center p-3 rounded-xl max-w-sm text-sm shadow-md">
+                            <!-- رسالة الترحيب هتظهر هنا -->
+                        </div>
+                    </div>
+                    <!-- الرسائل ستظهر هنا -->
+                </main>
+
+                <div id="quick-prompts" class="p-3 bg-gray-800 border-t border-gray-700 overflow-x-auto whitespace-nowrap hidden sm:block">
+                    <!-- الأزرار هتتولد هنا عن طريق الـ JS -->
+                </div>
+
+                <div class="bg-gray-800 p-3 flex items-center sticky bottom-0 border-t border-gray-700">
+                    <input type="text" id="user-input" placeholder="اكتب سؤالك لجيمناي هنا..." class="flex-grow p-3 rounded-full bg-gray-700 text-white placeholder-gray-400 focus:ring-2 focus:ring-green-500 focus:outline-none transition duration-150">
+                    <button id="send-btn" onclick="sendMessage()" class="bg-green-600 hover:bg-green-500 text-white p-3 rounded-full mr-2 shadow-lg transition duration-150 transform hover:scale-105" disabled>
+                        <i data-lucide="send" class="w-5 h-5"></i>
+                    </button>
+                </div>
+            </section>
+
+            <!-- Global Message Box Modal -->
+            <div id="message-box" class="fixed inset-0 bg-black bg-opacity-50 z-50 items-center justify-center hidden" onclick="document.getElementById('message-box').classList.add('hidden')">
+                <div class="bg-gray-800 p-6 rounded-xl shadow-2xl max-w-xs mx-4" onclick="event.stopPropagation()">
+                    <h3 id="message-title" class="text-lg font-bold text-white mb-3">إشعار</h3>
+                    <p id="message-body" class="text-gray-300 mb-4 text-sm"></p>
+                    <div id="modal-buttons" class="flex justify-end space-x-2 space-x-reverse pt-2">
+                        <button onclick="document.getElementById('message-box').classList.add('hidden')" class="w-full bg-green-600 text-white p-2 rounded-lg hover:bg-green-500 transition">موافق</button>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Navigation Bar (Only visible after Auth) -->
+        <nav id="navbar" class="flex-shrink-0 bg-gray-800 border-t border-gray-700 shadow-2xl hidden z-40">
+            <div class="flex justify-around items-center h-16">
+                <a href="#" onclick="showView('dashboard-view')" id="nav-dashboard" class="flex flex-col items-center justify-center p-2 text-gray-400 hover:text-green-500 transition active-nav">
+                    <i data-lucide="layout-dashboard" class="w-6 h-6"></i>
+                    <span class="text-xs mt-1">الرئيسية</span>
+                </a>
+                <a href="#" onclick="showView('gym-view')" id="nav-gym" class="flex flex-col items-center justify-center p-2 text-gray-400 hover:text-green-500 transition">
+                    <i data-lucide="map-pin" class="w-6 h-6"></i>
+                    <span class="text-xs mt-1">الجيمات</span>
+                </a>
+                <a href="#" onclick="showView('chat-view')" id="nav-chat" class="flex flex-col items-center justify-center p-2 text-gray-400 hover:text-green-500 transition">
+                    <i data-lucide="message-square" class="w-6 h-6"></i>
+                    <span class="text-xs mt-1">جيمناي</span>
+                </a>
+                <a href="#" onclick="showView('auth-view')" id="nav-logout" class="flex flex-col items-center justify-center p-2 text-gray-400 hover:text-red-500 transition">
+                    <i data-lucide="log-out" class="w-6 h-6"></i>
+                    <span class="text-xs mt-1">خروج</span>
+                </a>
+            </div>
+        </nav>
+
+    </div><!-- نهاية إطار الموبايل -->
+
+
+<script>
+    // ** الثوابت والمتغيرات العامة **
+    const CHAT_HISTORY_KEY = 'gymmate_chat_history';
+    const USER_GOAL_KEY = 'gymmate_user_goal';
+    const MODEL_NAME = 'gemini-2.5-flash-preview-05-20';
+    const API_URL = `https://generativelanguage.googleapis.com/v1beta/models/${MODEL_NAME}:generateContent?key=`;
+    const apiKey = ""; // سيتم توفير المفتاح تلقائيًا بواسطة Canvas
+
+    let chatHistory = [];
+    let isAILoading = false;
+    let userGoal = localStorage.getItem(USER_GOAL_KEY) || null;
+    
+    // متغيرات جديدة لتتبع الخطة
+    let currentWeeklyGoal = 4; // هدف التمرين الأسبوعي الافتراضي
+    let selectedPlanDays = []; // الأيام اللي اختارها المستخدم للتمرين
+
+    // عناصر الواجهة
+    const chatMessages = document.getElementById('chat-messages');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const statusText = document.getElementById('status-text');
+    const quickPromptsDiv = document.getElementById('quick-prompts');
+    const proactiveTipDiv = document.getElementById('proactive-tip');
+    const goalsContainer = document.getElementById('goals-container');
+    const setGoalBtn = document.getElementById('set-goal-btn');
+    const currentGoalDisplay = document.getElementById('current-goal');
+    const homeWorkoutPrompt = document.getElementById('home-workout-prompt');
+    const currentWeekPlanDiv = document.getElementById('current-week-plan');
+    const confirmPlanBtn = document.getElementById('confirm-plan-btn');
+
+
+    // توجيهات النظام لجيمناي (مهمة جداً للعامية المصرية)
+    const systemInstruction = "أنت المدرب الافتراضي 'جيمناي' لتطبيق GymMate. شخصيتك رياضية، ودودة، ومحفزة، وتتحدث بطلاقة **باللهجة العامية المصرية**. مهمتك هي: 1. الرد على استفسارات المستخدم كمدرب شخصي محترف. 2. تقديم نصائح حول التمارين (جيم أو منزل). 3. الهزار والرد بخفة ظل مصرية عندما يكون السياق مناسبًا. 4. إذا طلب المستخدم تمارين منزلية، قم بترشيح 3 تمارين مع شرحها.";
+
+    // ** وظيفة تبديل الشاشات (Views) **
+    function showView(viewId) {
+        const views = document.querySelectorAll('.view');
+        views.forEach(view => view.classList.add('hidden'));
+
+        const activeView = document.getElementById(viewId);
+        if (activeView) {
+            activeView.classList.remove('hidden');
+        } else {
+            console.error(`View with ID ${viewId} not found.`);
+            return;
+        }
+
+
+        // تحديث شريط التنقل (Navigation)
+        const navLinks = document.querySelectorAll('#navbar a');
+        navLinks.forEach(link => link.classList.remove('active-nav'));
+        const activeNavId = 'nav-' + viewId.replace('-view', '');
+        
+        // **الإصلاح:** التحقق من وجود العنصر قبل الوصول إلى خاصية classList
+        const activeNavLink = document.getElementById(activeNavId);
+        if (activeNavLink) {
+             activeNavLink.classList.add('active-nav');
+        }
+        
+        // إجراءات خاصة ببعض الشاشات
+        if (viewId === 'dashboard-view') {
+            updateDashboard();
+            renderWeeklyPlanSelector(); // إعادة رسم الخطة
+        } else if (viewId === 'chat-view') {
+            chatMessages.scrollTop = chatMessages.scrollHeight; // النزول لأسفل الشات
+        }
+    }
+
+    // ** وظيفة عرض رسالة (بديل لـ alert) **
+    function showMessageBox(title, body, buttonsHtml = null) {
+        document.getElementById('message-title').textContent = title;
+        document.getElementById('message-body').textContent = body;
+        const modalButtons = document.getElementById('modal-buttons');
+
+        if (buttonsHtml) {
+            modalButtons.innerHTML = buttonsHtml;
+        } else {
+            modalButtons.innerHTML = `<button onclick="document.getElementById('message-box').classList.add('hidden')" class="w-full bg-green-600 text-white p-2 rounded-lg hover:bg-green-500 transition">موافق</button>`;
+        }
+
+        document.getElementById('message-box').classList.remove('hidden');
+        document.getElementById('message-box').classList.add('flex');
+    }
+
+    // ===================================
+    // 1. شاشة تسجيل الدخول / إنشاء حساب
+    // ===================================
+    function simulateAuth(isLogin) {
+        const email = document.getElementById('auth-email').value;
+        const password = document.getElementById('auth-password').value;
+        const msg = document.getElementById('auth-message');
+        
+        if (email.includes('@') && password.length >= 6) {
+            msg.classList.add('hidden');
+            
+            const navbar = document.getElementById('navbar');
+            if(navbar) {
+                 navbar.classList.remove('hidden');
+            }
+
+            if (userGoal) {
+                // لو الهدف موجود، روح للداشبورد مباشرة
+                showView('dashboard-view');
+            } else {
+                // لو أول مرة، روح لتحديد الهدف
+                showView('goal-view');
+            }
+        } else {
+            msg.textContent = isLogin ? "البريد أو كلمة المرور غير صحيحين. حاول مرة أخرى." : "يرجى إدخال بريد إلكتروني وكلمة مرور لا تقل عن 6 أحرف.";
+            msg.classList.remove('hidden');
+        }
+    }
+
+    // ===================================
+    // 2. شاشة تحديد الهدف
+    // ===================================
+    function selectGoal(goal) {
+        const cards = document.querySelectorAll('.goal-card');
+        cards.forEach(card => card.classList.remove('border-green-500'));
+        
+        const selected = document.querySelector(`[onclick="selectGoal('${goal}')"]`);
+        selected.classList.add('border-green-500');
+        
+        userGoal = goal;
+        setGoalBtn.disabled = false;
+    }
+
+    function finishGoalSetting() {
+        if (userGoal) {
+            localStorage.setItem(USER_GOAL_KEY, userGoal);
+            showView('dashboard-view');
+        }
+    }
+
+    // ===================================
+    // 3. شاشة لوحة التحكم (Dashboard)
+    // ===================================
+
+    // وظيفة لتحديث الهدف الأسبوعي
+    function setWeeklyGoal(days) {
+        currentWeeklyGoal = days;
+        selectedPlanDays = []; // تصفير الأيام المختارة
+        
+        const goalButtons = document.querySelectorAll('.goal-btn');
+        goalButtons.forEach(btn => {
+            btn.classList.remove('bg-green-600', 'hover:bg-green-500');
+            btn.classList.add('bg-gray-700', 'hover:bg-green-600');
+            if (parseInt(btn.dataset.days) === days) {
+                btn.classList.remove('bg-gray-700');
+                btn.classList.add('bg-green-600');
+            }
+        });
+        
+        // إعادة رسم الخطة بالأيام المحددة
+        renderWeeklyPlanSelector();
+    }
+
+    // وظيفة لعرض أسماء الأيام واختيارها
+    function renderWeeklyPlanSelector() {
+        const daysArabic = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج']; // سبت، أحد، إثنين، ثلاثاء، أربعاء، خميس، جمعة
+        currentWeekPlanDiv.innerHTML = '';
+        
+        daysArabic.forEach((dayAbbr, index) => {
+            const isSelected = selectedPlanDays.includes(index);
+            const dayBox = document.createElement('div');
+            
+            dayBox.className = `day-box transition duration-150 ${isSelected ? 'day-plan-selected' : 'day-plan-unselected'}`;
+            dayBox.textContent = dayAbbr;
+            dayBox.dataset.dayIndex = index;
+            dayBox.onclick = () => toggleDaySelection(index);
+            
+            currentWeekPlanDiv.appendChild(dayBox);
+        });
+
+        // تحديث زر التأكيد
+        updateConfirmButton();
+    }
+
+    // وظيفة لاختيار/إلغاء اختيار يوم
+    function toggleDaySelection(index) {
+        const pos = selectedPlanDays.indexOf(index);
+        
+        if (pos === -1) {
+            // اختيار اليوم
+            if (selectedPlanDays.length < currentWeeklyGoal) {
+                selectedPlanDays.push(index);
+                selectedPlanDays.sort((a, b) => a - b);
+            } else {
+                showMessageBox("تنبيه", `يا كوتش، هدفك الأسبوعي هو ${currentWeeklyGoal} أيام فقط! لو عاوز تغير، اختار هدف جديد فوق.`);
+            }
+        } else {
+            // إلغاء اختيار اليوم
+            selectedPlanDays.splice(pos, 1);
+        }
+
+        renderWeeklyPlanSelector(); // إعادة الرسم
+        updateConfirmButton(); // تحديث حالة الزر
+    }
+
+    // وظيفة تحديث زر تأكيد الخطة
+    function updateConfirmButton() {
+        const selectedCount = selectedPlanDays.length;
+        
+        if (selectedCount === currentWeeklyGoal) {
+            confirmPlanBtn.disabled = false;
+            confirmPlanBtn.textContent = `تأكيد خطة الأسبوع (${selectedCount} أيام)`;
+        } else {
+            confirmPlanBtn.disabled = true;
+            confirmPlanBtn.textContent = `اختر ${currentWeeklyGoal} أيام للتمرين`;
+        }
+    }
+
+    // وظيفة لتأكيد خطة الأسبوع (محاكاة الحفظ)
+    function confirmWeeklyPlan() {
+        const daysArabic = ['السبت', 'الأحد', 'الإثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة'];
+        const planText = selectedPlanDays.map(index => daysArabic[index]).join(' و ');
+        
+        showMessageBox("تم تأكيد الخطة!", `خطتك الأسبوعية هي التمرين أيام: ${planText}. يلا بينا نلتزم!`);
+    }
+
+
+    // ** وظيفة تحديث لوحة التحكم **
+    function updateDashboard() {
+        const goalMap = {
+            'muscle': 'بناء الكتلة العضلية (ضخامة)',
+            'lose_weight': 'خسارة الوزن والدهون (تنشيف)',
+            'stamina': 'تحسين اللياقة والتحمل',
+            'home': 'تمارين منزلية فقط'
+        };
+        
+        currentGoalDisplay.textContent = goalMap[userGoal] || 'لم يتم التحديد بعد';
+
+        // حساب الهدف الشهري بناءً على الهدف الأسبوعي الحالي
+        const monthlyGoal = currentWeeklyGoal * 4;
+        const currentAttended = 4; // محاكاة لعدد مرات الحضور
+        document.getElementById('monthly-progress').textContent = `${currentAttended} من أصل ${monthlyGoal}`;
+
+        // إخفاء/إظهار رسالة التمارين المنزلية حسب الهدف
+        if (userGoal === 'home') {
+            homeWorkoutPrompt.classList.add('hidden');
+        } else {
+            homeWorkoutPrompt.classList.remove('hidden');
+        }
+
+        // تحديث النقاط (محاكاة)
+        document.getElementById('user-points').textContent = `${Math.floor(Math.random() * 1000) + 100} نقاط`;
+        
+        // تفعيل الزر الأسبوعي الافتراضي عند التحميل
+        setWeeklyGoal(currentWeeklyGoal);
+    }
+
+    // ** وظيفة المطالبة بالتمارين المنزلية (من الداشبورد) **
+    function promptHomeWorkout() {
+        showView('chat-view');
+        // تأخير بسيط لإتاحة فرصة لفتح الشات قبل الإرسال
+        setTimeout(() => {
+            userInput.value = "أنا هتغيب أسبوع عن الجيم، رشحلي تمارين منزلية أحافظ بيها على لياقتي.";
+            sendMessage();
+        }, 300);
+    }
+
+    // ===================================
+    // 4. شاشة البحث عن الجيم
+    // ===================================
+    function findGyms() {
+        const location = document.getElementById('location-input').value.trim();
+        const resultsDiv = document.getElementById('gym-results');
+        const statusDiv = document.getElementById('gym-status');
+
+        if (!location) {
+            showMessageBox("خطأ", "يا كوتش، لازم تدخل موقع عشان أبحث لك!");
+            return;
+        }
+
+        statusDiv.textContent = `جيمناي بيبحث عن أفضل جيمات في ${location}...`;
+        resultsDiv.innerHTML = `<p id="gym-status" class="text-center text-gray-400">جيمناي بيبحث عن أفضل جيمات في ${location}...</p>`;
+
+
+        // محاكاة لـ Gemini API call + Google Maps
+        setTimeout(() => {
+            const simulatedGyms = [
+                { name: "Iron Will Gym", dist: "1.2 كم", rating: 4.8, fb: "https://www.facebook.com/ironwill", analysis: "الجيم ده سمعته ممتازة في المنطقة دي، الأجهزة حديثة ونظيفة، وأسعاره معقولة. توكل على الله." },
+                { name: "FitZone Studio", dist: "2.5 كم", rating: 4.2, fb: "https://www.facebook.com/fitzone", analysis: "جيم صغير بس فيه مدربين على مستوى عالي جدًا، لو بتركز على الكروس فيت أو التدريب الشخصي هيكون اختيار ممتاز." },
+                { name: "Spartan Fitness", dist: "4.1 كم", rating: 3.9, fb: "https://www.facebook.com/spartanfit", analysis: "جيم كبير ومساحته واسعة، لكنه بيبقى زحمة في أوقات الذروة. السعر بيكون أرخص شوية من غيره." }
+            ];
+
+            let html = `<p class="text-center text-green-400 font-bold mb-4">جيمناي بيقولك: "لقيت لك أفضل 3 ترشيحات في ${location}. اختار اللي يناسبك يا بطل!"</p>`;
+
+            simulatedGyms.forEach(gym => {
+                html += `
+                    <div class="bg-gray-800 p-4 rounded-xl shadow-lg border-r-4 border-green-500">
+                        <h3 class="text-xl font-bold mb-1 text-white flex justify-between items-center">
+                            ${gym.name}
+                            <span class="text-sm text-yellow-500 flex items-center">
+                                ${gym.rating} <i data-lucide="star" class="w-4 h-4 mr-1 fill-yellow-500"></i>
+                            </span>
+                        </h3>
+                        <p class="text-gray-400 text-sm mb-2">المسافة: ${gym.dist} | تحليل جيمناي: ${gym.analysis}</p>
+                        <div class="flex space-x-2 space-x-reverse text-sm">
+                            <a href="#" onclick="showMessageBox('توجيه للمكان', 'سيتم فتح تطبيق الخرائط الآن...') " class="text-blue-400 hover:text-blue-300">
+                                <i data-lucide="map" class="w-4 h-4 inline ml-1"></i> الخريطة
+                            </a>
+                            <a href="${gym.fb}" target="_blank" class="text-blue-400 hover:text-blue-300">
+                                <i data-lucide="facebook" class="w-4 h-4 inline ml-1"></i> صفحة الفيسبوك
+                            </a>
+                        </div>
+                    </div>
+                `;
+            });
+            
+            resultsDiv.innerHTML = html;
+            lucide.createIcons(); // إعادة تفعيل الأيقونات
+        }, 2000); // تأخير محاكاة البحث
+    }
+
+    // ===================================
+    // 5. شاشة المدرب جيمناي (Chat Logic)
+    // ===================================
+
+    // ** وظيفة تحميل تاريخ المحادثة **
+    function loadChatHistory() {
+        const history = localStorage.getItem(CHAT_HISTORY_KEY);
+        if (history) {
+            chatHistory = JSON.parse(history);
+            chatHistory.forEach(msg => appendMessage(msg.parts[0].text, msg.role));
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        }
+    }
+
+    // ** وظيفة حفظ تاريخ المحادثة **
+    function saveChatHistory() {
+        localStorage.setItem(CHAT_HISTORY_KEY, JSON.stringify(chatHistory));
+    }
+
+    // ** وظيفة عرض الرسائل في الواجهة **
+    function appendMessage(text, role, isError = false) {
+        const isUser = role === 'user';
+        const bubbleClass = isUser ? 'bg-green-600 text-white self-end' : 'bg-gray-700 text-gray-100 self-start';
+        const avatarHtml = !isUser ? 
+            `<div class="ai-avatar w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white mr-2">
+                <i data-lucide="dumbbell" class="w-4 h-4"></i>
+             </div>` : '';
+
+        const messageDiv = document.createElement('div');
+        messageDiv.className = `flex mb-4 ${isUser ? 'justify-end' : 'justify-start'}`;
+        messageDiv.innerHTML = `
+            ${!isUser ? avatarHtml : ''}
+            <div class="message-bubble p-3 rounded-2xl shadow-lg ${bubbleClass}">
+                ${isError ? `<div class="flex items-center text-red-400 mb-1"><i data-lucide="alert-triangle" class="w-4 h-4 ml-1"></i><span>خطأ في الاتصال</span></div>` : ''}
+                <p class="whitespace-pre-wrap">${text}</p>
+            </div>
+        `;
+        chatMessages.appendChild(messageDiv);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        lucide.createIcons();
+    }
+
+    // ** وظيفة عرض/إخفاء مؤشر التحميل (Spinner) **
+    function toggleLoading(show) {
+        isAILoading = show;
+        sendBtn.disabled = show || userInput.value.trim() === '';
+        statusText.textContent = show ? 'جيمناي يفكر...' : 'متصل وجاهز للتدريب';
+
+        let spinner = document.getElementById('loading-spinner');
+        if (show) {
+            if (!spinner) {
+                spinner = document.createElement('div');
+                spinner.id = 'loading-spinner';
+                spinner.className = 'flex items-center justify-start mb-4';
+                spinner.innerHTML = `
+                    <div class="ai-avatar w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold text-white mr-2">
+                        <i data-lucide="dumbbell" class="w-4 h-4"></i>
+                    </div>
+                    <div class="bg-gray-700 p-3 rounded-2xl shadow-lg flex items-center">
+                        <div class="spinner ml-2"></div>
+                        <span class="text-gray-300 text-sm">جيمناي يكتب...</span>
+                    </div>
+                `;
+                chatMessages.appendChild(spinner);
+            }
+            chatMessages.scrollTop = chatMessages.scrollHeight;
+        } else if (spinner) {
+            spinner.remove();
+        }
+    }
+
+    // ** وظيفة إرسال الرسالة إلى API **
+    async function sendMessage() {
+        const userText = userInput.value.trim();
+        if (!userText || isAILoading) return;
+
+        // 1. عرض رسالة المستخدم
+        appendMessage(userText, 'user');
+        chatHistory.push({ role: "user", parts: [{ text: userText }] });
+        saveChatHistory();
+
+        userInput.value = '';
+        sendBtn.disabled = true;
+        toggleLoading(true);
+
+        const payload = {
+            contents: chatHistory,
+            systemInstruction: { parts: [{ text: systemInstruction }] },
+            tools: [{ "google_search": {} }]
+        };
+
+        const maxRetries = 3;
+        for (let attempt = 0; attempt < maxRetries; attempt++) {
+            try {
+                const response = await fetch(API_URL, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                if (!response.ok) {
+                    throw new Error(`API error: ${response.status} ${response.statusText}`);
+                }
+
+                const result = await response.json();
+                const candidate = result.candidates?.[0];
+                const aiText = candidate?.content?.parts?.[0]?.text || "معلش، مش فاهم قصدك بالظبط. ممكن توضح أكتر؟";
+
+                // 3. عرض رد جيمناي
+                appendMessage(aiText, 'model');
+
+                // 4. تحديث تاريخ المحادثة
+                chatHistory.push({ role: "model", parts: [{ text: aiText }] });
+                saveChatHistory();
+                break;
+
+            } catch (error) {
+                console.error(`Attempt ${attempt + 1} failed:`, error);
+                if (attempt === maxRetries - 1) {
+                    appendMessage("آسف يا كوتش، في مشكلة في الاتصال. حاول تاني كمان شوية.", 'model', true);
+                    chatHistory.push({ role: "model", parts: [{ text: "آسف يا كوتش، في مشكلة في الاتصال." }] });
+                    saveChatHistory();
+                } else {
+                    await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 1000));
+                }
+            }
+        }
+
+        toggleLoading(false);
+    }
+
+    // ** وظيفة توليد الأزرار والمطالبات السريعة **
+    function setupQuickPrompts() {
+        const prompts = [
+            "إيه أفضل تمرين لشد البطن في البيت؟",
+            "عاوز أزيد 5 كيلو عضلات، أعمل إيه في الأكل؟",
+            "إزاي أرجع متحمس بعد فترة غياب طويلة؟",
+            "أرشحلك تمارين عشان هسافر أسبوع.",
+            "إيه فوائد شرب القهوة قبل التمرين؟"
+        ];
+
+        quickPromptsDiv.innerHTML = ''; // تنظيف الأزرار القديمة
+        prompts.forEach(prompt => {
+            const btn = document.createElement('button');
+            btn.textContent = prompt;
+            btn.className = 'text-white bg-gray-700 hover:bg-green-700 rounded-full px-4 py-2 text-sm ml-2 transition duration-150 whitespace-nowrap';
+            btn.onclick = () => {
+                userInput.value = prompt;
+                sendMessage();
+            };
+            quickPromptsDiv.appendChild(btn);
+        });
+        quickPromptsDiv.classList.remove('hidden');
+    }
+
+    // ** وظيفة إظهار النصيحة الذكية الترحيبية **
+    function displayProactiveTip() {
+        // نصيحة ترحيبية مبدئية
+        const welcomeMessage = "يا كوتش، صباح الفل أو مساء الخير! أنا جيمناي، مدربك الشخصي. اسألني عن أي حاجة في الجيم أو البيت وهرد عليك بلهجتك. يلا بينا نكسر الدنيا!";
+        proactiveTipDiv.innerHTML = welcomeMessage;
+    }
+
+    // ** وظيفة مسح تاريخ المحادثة **
+    function clearChat() {
+        const body = "هل أنت متأكد من أنك تريد مسح كل سجل المحادثات مع جيمناي؟ لن تتمكن من استعادتها.";
+        
+        const confirmBtnHtml = `
+            <button onclick="performChatClear()" class="w-1/2 bg-red-600 text-white p-2 rounded-lg hover:bg-red-500 transition duration-150">أكيد، امسح</button>
+            <button onclick="document.getElementById('message-box').classList.add('hidden')" class="w-1/2 bg-gray-600 text-white p-2 rounded-lg hover:bg-gray-500 mr-2 transition duration-150">إلغاء</button>
+        `;
+        showMessageBox("مسح المحادثة؟", body, confirmBtnHtml);
+    }
+
+    function performChatClear() {
+        localStorage.removeItem(CHAT_HISTORY_KEY);
+        chatHistory = [];
+        chatMessages.innerHTML = '';
+        displayProactiveTip();
+        document.getElementById('message-box').classList.add('hidden');
+    }
+
+
+    // ** تهيئة التطبيق عند التحميل **
+    window.onload = () => {
+        lucide.createIcons();
+        loadChatHistory();
+        setupQuickPrompts();
+        
+        // تحديد الشاشة الأولية
+        if (userGoal && userGoal !== 'null') {
+             // محاكاة تسجيل دخول تلقائي لو الهدف موجود
+            const navbar = document.getElementById('navbar');
+            if(navbar) {
+                 navbar.classList.remove('hidden');
+            }
+            showView('dashboard-view');
+        } else {
+            showView('auth-view');
+        }
+
+        if (chatHistory.length === 0) {
+            displayProactiveTip();
+        }
+
+        // تفعيل زر الإرسال عند الكتابة
+        userInput.addEventListener('input', () => {
+            sendBtn.disabled = userInput.value.trim() === '' || isAILoading;
+        });
+
+        // إرسال الرسالة عند الضغط على Enter
+        userInput.addEventListener('keypress', (e) => {
+            if (e.key === 'Enter' && !sendBtn.disabled) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+    };
+</script>
+
+</body>
+</html>
